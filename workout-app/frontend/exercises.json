@@ -1,0 +1,27 @@
+{
+  "plans": {
+    "Beginner Full Body": {
+      "Upper Body": [
+        { "name": "Push-up", "sets": 3, "reps": 10 },
+        { "name": "Shoulder Press", "sets": 2, "reps": 12 }
+      ],
+      "Lower Body": [
+        { "name": "Squat", "sets": 3, "reps": 15 },
+        { "name": "Lunge", "sets": 2, "reps": 12 }
+      ],
+      "Core": [
+        { "name": "Plank", "sets": 3, "reps": "30 sec" }
+      ]
+    },
+    "Advanced Upper Body": {
+      "Upper Body": [
+        { "name": "Pull-up", "sets": 4, "reps": 10 },
+        { "name": "Bench Press", "sets": 3, "reps": 12 }
+      ],
+      "Core": [
+        { "name": "Sit-up", "sets": 3, "reps": 25 }
+      ]
+    }
+  },
+  "categories": ["Upper Body", "Lower Body", "Core", "Cardio"]
+}

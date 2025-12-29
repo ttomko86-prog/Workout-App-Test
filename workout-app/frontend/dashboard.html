@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workout Dashboard</title>
+<style>
+body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; }
+h1 { text-align: center; }
+.category, #dailyPlan, #addExercise, #workoutSession, #filterDiv { margin-top: 20px; padding: 10px; background: #fff; border-radius: 8px; border: 1px solid #ccc; }
+.category h2 { cursor: pointer; margin: 0; display: flex; justify-content: space-between; align-items: center; }
+.exercise { padding: 8px 12px; margin: 5px 0; border-radius: 5px; background: #e9e9e9; display: flex; flex-direction: column; }
+.exercise.completed { text-decoration: line-through; opacity: 0.6; }
+.exercise.ai { background: #d1f7d1; } /* highlight AI-added exercises */
+button { cursor:pointer; margin: 5px 0; }
+iframe { margin-top: 5px; border-radius: 5px; }
+#planExercises .exercise { cursor: grab; }
+</style>
+</head>
+<body>
+
+<h1>Workout Dashboard</h1>
+
+<!-- Filter by type -->
+<div id="filterDiv">
+  <label for="exerciseFilter">Filter Exercises:</label>
+  <select id="exerciseFilter">
+    <option value="all">All</option>
+    <option value="bodyweight">Bodyweight</option>
+    <option value="dumbbell">Dumbbell</option>
+    <option value="smith machine">Smith Machine</option>
+    <option value="pulley">Pulley / Cable</option>
+    <option value="lat machine">Lat Machine</option>
+  </select>
+</div>
+
+<!-- Master Exercise List -->
+<div id="exerciseList"></div>
+
+<!-- Daily Plan -->
+<div id="dailyPlan">
+  <h2>Today's Plan</h2>
+  <button id="aiGeneratePlan">Generate AI Plan</button>
+  <div id="planExercises"></div>
+  <label for="restTime">Rest Time Between Exercises (seconds):</label>
+  <input type="number" id="restTime" value="15" min="5" max="300" style="width:60px;">
+  <div>
+    <button id="startWorkout">Start Workout</button>
+    <button id="clearPlan">Clear Plan</button>
+  </div>
+</div>
+
+<!-- Workout Session -->
+<div id="workoutSession">
+  <h3>Workout Session</h3>
+  <div id="currentExercise" style="margin-top:10px;"></div>
+  <div id="timer" style="font-size:24px; margin-top:10px;"></div>
+  <button id="pauseWorkout">Pause</button>
+  <button id="skipExercise">Skip</button>
+</div>
+
+<!-- Add custom exercise -->
+<div id="addExercise">
+  <h3>Add New Exercise</h3>
+  <input type="text" id="newExerciseName" placeholder="Exercise Name">
+  <select id="newCategory"></select>
+  <select id="newType">
+    <option value="bodyweight">Bodyweight</option>
+    <option value="dumbbell">Dumbbell</option>
+    <option value="smith machine">Smith Machine</option>
+    <option value="pulley">Pulley / Cable</option>
+    <option value="lat machine">Lat Machine</option>
+  </select>
+  <input type="text" id="newVideo" placeholder="YouTube Embed URL (optional)">
+  <button id="addBtn">Add Exercise</button>
+</div>
+
+<script>
+/* --------- Exercise Data --------- */
+let exercisesPool = {
+  "Core":[
+    {name:"Plank", video:"https://www.youtube.com/embed/pSHjTRCQxIw", type:"bodyweight"},
+    {name:"Sit-up", video:"https://www.youtube.com/embed/1fbU_MkV7NE", type:"bodyweight"},
+    {name:"Russian Twist (Dumbbell)", video:"https://www.youtube.com/embed/wkD8rjkodUI", type:"dumbbell"},
+    {name:"Cable Crunch", video:"https://www.youtube.com/embed/6xw-c1mrF50", type:"pulley"},
+    {name:"Leg Raise", video:"https://www.youtube.com/embed/l4kQd9eWclE", type:"bodyweight"},
+    {name:"Bicycle Crunch", video:"https://www.youtube.com/embed/9FGilxCbdz8", type:"bodyweight"}
+  ],
+  "Upper Body":[
+    {name:"Push-up", video:"https://www.youtube.com/embed/IODxDxX7oi4", type:"bodyweight"},
+    {name:"Pull-up", video:"https://www.youtube.com/embed/eGo4IYlbE5g", type:"bodyweight"},
+    {name:"Dumbbell Shoulder Press", video:"https://www.youtube.com/embed/qEwKCR5JCog", type:"dumbbell"},
+    {name:"Dumbbell Bench Press", video:"https://www.youtube.com/embed/qEwKCR5JCog", type:"dumbbell"},
+    {name:"Bicep Curl (Dumbbell)", video:"https://www.youtube.com/embed/ykJmrZ5v0Oo", type:"dumbbell"},
+    {name:"Tricep Dips", video:"https://www.youtube.com/embed/0326dy_-CzM", type:"bodyweight"},
+    {name:"Lat Pulldown", video:"https://www.youtube.com/embed/CAwf7n6Luuc", type:"lat machine"},
+    {name:"Seated Row (Cable)", video:"https://www.youtube.com/embed/GZbfZ033f74", type:"pulley"},
+    {name:"Smith Machine Shoulder Press", video:"https://www.youtube.com/embed/BvmpP7Zs3uo", type:"smith machine"},
+    {name:"Smith Machine Bench Press", video:"https://www.youtube.com/embed/rT7DgCr-3pg", type:"smith machine"}
+  ],
+  "Chest":[
+    {name:"Dumbbell Bench Press", video:"https://www.youtube.com/embed/qEwKCR5JCog", type:"dumbbell"},
+    {name:"Push-up", video:"https://www.youtube.com/embed/IODxDxX7oi4", type:"bodyweight"},
+    {name:"Smith Machine Bench Press", video:"https://www.youtube.com/embed/rT7DgCr-3pg", type:"smith machine"},
+    {name:"Cable Chest Fly", video:"https://www.youtube.com/embed/eozdVDA78K0", type:"pulley"}
+  ],
+  "Back":[
+    {name:"Pull-up", video:"https://www.youtube.com/embed/eGo4IYlbE5g", type:"bodyweight"},
+    {name:"Lat Pulldown", video:"https://www.youtube.com/embed/CAwf7n6Luuc", type:"lat machine"},
+    {name:"Seated Row (Cable)", video:"https://www.youtube.com/embed/GZbfZ033f74", type:"pulley"},
+    {name:"Dumbbell Row", video:"https://www.youtube.com/embed/pYcpY20QaE8", type:"dumbbell"},
+    {name:"Smith Machine Row", video:"https://www.youtube.com/embed/robsNuw8n0k", type:"smith machine"}
+  ],
+  "Legs":[
+    {name:"Squat", video:"https://www.youtube.com/embed/aclHkVaku9U", type:"bodyweight"},
+    {name:"Lunge", video:"https://www.youtube.com/embed/QOVaHwm-Q6U", type:"bodyweight"},
+    {name:"Deadlift (Dumbbell)", video:"https://www.youtube.com/embed/op9kVnSso6Q", type:"dumbbell"},
+    {name:"Leg Press (Machine)", video:"https://www.youtube.com/embed/IZxyjW7MPJQ", type:"pulley"},
+    {name:"Calf Raise (Smith Machine)", video:"https://www.youtube.com/embed/y0I-5M_jNqY", type:"smith machine"},
+    {name:"Glute Bridge", video:"https://www.youtube.com/embed/m2FcxLwHoD0", type:"bodyweight"}
+  ]
+};
+
+let categories = Object.keys(exercisesPool);
+let dailyPlan = [];
+let workoutQueue=[], currentIndex=0, timerInterval=null, timerSeconds=0, isPaused=false;
+let history=[];
+
+/* --------- Local Storage Functions --------- */
+function saveToLocal() {
+  localStorage.setItem('dailyPlan', JSON.stringify(dailyPlan));
+  localStorage.setItem('history', JSON.stringify(history));
+}
+function loadFromLocal() {
+  const savedPlan = localStorage.getItem('dailyPlan');
+  const savedHistory = localStorage.getItem('history');
+  if(savedPlan) dailyPlan = JSON.parse(savedPlan);
+  if(savedHistory) history = JSON.parse(savedHistory);
+  renderDailyPlan();
+}
+
+/* --------- Initialize category dropdown --------- */
+let catSelect = document.getElementById('newCategory');
+categories.forEach(cat => { let option = document.createElement('option'); option.value = cat; option.textContent = cat; catSelect.appendChild(option); });
+
+/* --------- Render Exercises --------- */
+function renderExercises(){
+  const filter = document.getElementById('exerciseFilter').value;
+  const listDiv = document.getElementById('exerciseList');
+  listDiv.innerHTML='';
+  for(let category in exercisesPool){
+    let catDiv = document.createElement('div'); catDiv.classList.add('category');
+    let catTitle = document.createElement('h2'); catTitle.textContent = category;
+    catTitle.addEventListener('click', ()=>{ exContainer.style.display = exContainer.style.display==='none'?'block':'none'; });
+    let exContainer = document.createElement('div');
+    exercisesPool[category].forEach(ex=>{
+      if(filter!=='all' && ex.type!==filter) return;
+      let exDiv = document.createElement('div'); exDiv.classList.add('exercise');
+      exDiv.innerHTML=`<label>${ex.name} (${ex.type})</label>`;
+      if(ex.video){
+        let video = document.createElement('iframe'); video.src=ex.video; video.width=250; video.height=140; video.frameBorder=0; video.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"; video.allowFullscreen=true;
+        exDiv.appendChild(video);
+      }
+      let addBtn = document.createElement('button'); addBtn.textContent='Add to Today'; addBtn.addEventListener('click', ()=>{
+        dailyPlan.push(ex); renderDailyPlan(); saveToLocal();
+      });
+      exDiv.appendChild(addBtn);
+      exContainer.appendChild(exDiv);
+    });
+    catDiv.appendChild(catTitle); catDiv.appendChild(exContainer);
+    listDiv.appendChild(catDiv);
+  }
+}
+document.getElementById('exerciseFilter').addEventListener('change', renderExercises);
+
+/* --------- Render Daily Plan with Drag-and-Drop --------- */
+function renderDailyPlan(){
+  const planDiv = document.getElementById('planExercises');
+  planDiv.innerHTML='';
+  dailyPlan.forEach((ex,index)=>{
+    let exDiv = document.createElement('div');
+    exDiv.classList.add('exercise');
+    if(ex.ai) exDiv.classList.add('ai');
+    exDiv.draggable = true;
+    exDiv.dataset.index = index;
+    exDiv.innerHTML=`${ex.name} (${ex.type}) <button onclick="dailyPlan.splice(${index},1); renderDailyPlan(); saveToLocal();">Remove</button>`;
+
+    exDiv.addEventListener('dragstart', (e)=>{
+      e.dataTransfer.setData('text/plain', index);
+      e.currentTarget.style.opacity = '0.5';
+    });
+    exDiv.addEventListener('dragend', (e)=>{ e.currentTarget.style.opacity = '1'; });
+    exDiv.addEventListener('dragover', (e)=>{ e.preventDefault(); });
+    exDiv.addEventListener('drop', (e)=>{
+      e.preventDefault();
+      const draggedIndex = parseInt(e.dataTransfer.getData('text/plain'));
+      const targetIndex = parseInt(e.currentTarget.dataset.index);
+      const temp = dailyPlan[draggedIndex];
+      dailyPlan.splice(draggedIndex,1);
+      dailyPlan.splice(targetIndex,0,temp);
+      renderDailyPlan();
+      saveToLocal();
+    });
+
+    planDiv.appendChild(exDiv);
+  });
+}
+
+/* --------- Add Custom Exercise --------- */
+document.getElementById('addBtn').addEventListener('click', ()=>{
+  const name=document.getElementById('newExerciseName').value.trim();
+  const category=document.getElementById('newCategory').value;
+  const type=document.getElementById('newType').value;
+  const video=document.getElementById('newVideo').value.trim();
+  if(!name) return alert("Enter exercise name");
+  exercisesPool[category].push({name,type,video});
+  renderExercises();
+});
+
+/* --------- AI Plan Generation --------- */
+document.getElementById('aiGeneratePlan').addEventListener('click', ()=>{
+  dailyPlan.forEach(e=>delete e.ai);
+  let existingPlanNames = dailyPlan.map(e=>e.name);
+  let newExercises = [];
+
+  for(let category of categories){
+    let exs = exercisesPool[category];
+    if(history.length>0){
+      let prevExNames = history[history.length-1].map(e=>e.name);
+      exs = exs.filter(e=>!prevExNames.includes(e.name));
+    }
+    let count = 0;
+    for(let ex of exs){
+      if(count>=2) break;
+      if(!existingPlanNames.includes(ex.name)){
+        ex.ai = true;
+        newExercises.push(ex);
+        count++;
+      }
+    }
+  }
+
+  dailyPlan = [...dailyPlan, ...newExercises];
+  renderDailyPlan();
+  history.push([...dailyPlan]);
+  saveToLocal();
+});
+
+/* --------- Workout Session --------- */
+document.getElementById('startWorkout').addEventListener('click', ()=>{
+  if(dailyPlan.length===0) return alert("Add exercises to your plan first");
+  workoutQueue=[...dailyPlan]; currentIndex=0; startExercise();
+});
+function startExercise(){
+  if(currentIndex>=workoutQueue.length){ 
+    document.getElementById('currentExercise').textContent="Workout Complete!"; 
+    document.getElementById('timer').textContent=""; 
+    return; 
+  }
+  let ex = workoutQueue[currentIndex];
+  document.getElementById('currentExercise').textContent=`${ex.name} (${ex.type})`;
+  startRest();
+}
+function startRest(){
+  let restInput=document.getElementById('restTime');
+  timerSeconds=parseInt(restInput.value)||15;
+  document.getElementById('currentExercise').textContent += " – Rest";
+  timerInterval=setInterval(()=>{
+    if(!isPaused){
+      if(timerSeconds>0){ timerSeconds--; document.getElementById('timer').textContent=timerSeconds; } 
+      else { clearInterval(timerInterval); currentIndex++; startExercise(); }
+    }
+  },1000);
+}
+document.getElementById('pauseWorkout').addEventListener('click', ()=>{ isPaused=!isPaused; document.getElementById('pauseWorkout').textContent=isPaused?'Resume':'Pause'; });
+document.getElementById('skipExercise').addEventListener('click', ()=>{ clearInterval(timerInterval); currentIndex++; startExercise(); });
+document.getElementById('clearPlan').addEventListener('click', ()=>{ dailyPlan=[]; renderDailyPlan(); saveToLocal(); });
+
+loadFromLocal();
+renderExercises();
+</script>
+</body>
+</html>
